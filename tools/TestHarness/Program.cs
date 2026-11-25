@@ -102,6 +102,16 @@ Console.WriteLine();
 Console.WriteLine("=== Test 3: data tree access (DataTree<double> values, ref DataTree<double> doubled) ===");
 RunTest(treeScript, new Dictionary<int, object?> { [0] = BuildTestTree() });
 
+if (args.Length == 1)
+{
+    Console.WriteLine($"Loaded Roslyn: {typeof(Microsoft.CodeAnalysis.CSharp.CSharpCompilation).Assembly.GetName().Version}");
+    var result = ScriptCompiler.Compile(File.ReadAllText(args[0]));
+    if (!result.Success)
+        throw new InvalidOperationException(string.Join(Environment.NewLine, result.Errors));
+    Console.WriteLine($"External script compiled: {string.Join(", ", result.Outputs.Select(p => $"{p.TypeText} {p.Name}"))}");
+    result.LoadContext?.Unload();
+}
+
 // Kept in its own method (not inline in Main) so the Grasshopper.DataTree<T>/GH_Path type
 // references are only JITted/resolved when this runs — after the resolver above is registered.
 static object BuildTestTree()
@@ -120,7 +130,7 @@ static void RunTest(string source, Dictionary<int, object?> inputValues)
     if (!result.Success)
     {
         foreach (var err in result.Errors) Console.WriteLine("  ERROR: " + err);
-        return;
+        throw new InvalidOperationException("Script compilation failed.");
     }
 
     Console.WriteLine($"Inputs:  {string.Join(", ", result.Inputs.Select(i => $"{i.TypeText} {i.Name}"))}");
@@ -142,11 +152,7 @@ static string Describe(object? o) => o switch
     _ => o.ToString() ?? "null"
 };
 
-// This harness runs standalone (outside Rhino), but CSHopper.Core is compiled against
-// the "Grasshopper" NuGet package's placeholder version (8.0.23304.9001), while the
-// real installed Rhino 8 assemblies report a newer version (e.g. 8.32.x). Inside Rhino
-// this is a non-issue because Rhino's own already-loaded assemblies satisfy the plugin's
-// simple-name reference; here we must replicate that by resolving to the real files.
+// The standalone harness can resolve Rhino assemblies from the local installation.
 static void RegisterRhinoAssemblyResolver()
 {
     var knownPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

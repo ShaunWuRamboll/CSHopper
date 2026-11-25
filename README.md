@@ -84,19 +84,28 @@ project that directly references a `.gha`-producing project won't start correctl
 
 ## Building & installing
 
-Requires the .NET SDK and Rhino 8 installed locally (the `Grasshopper` NuGet package
-is compile-only; Rhino supplies the real assemblies at runtime).
+This compatibility build requires the .NET SDK and Rhino 8.22 running on .NET 8.
+It references the installed Rhino, Grasshopper and Roslyn assemblies without
+copying them into the plugin output. Set `RhinoInstallDir` if Rhino is installed
+outside `C:\Program Files\Rhino 8`.
+
+Build the distributable on Rhino 8.22 to keep Roslyn 4.6 as the assembly
+reference baseline. At runtime, the .NET loader can satisfy that reference
+with a newer compatible version already loaded by Rhino (tested with Roslyn
+4.11 in the standalone harness). CS Hopper does not select, install, or load a
+second copy of Roslyn. This is not a guarantee for every Rhino release.
 
 ```powershell
 cd src/CSHopper
 dotnet build
 ```
 
-A post-build step automatically copies the output to
-`%AppData%\Grasshopper\Libraries\CSHopper\`, which is one of Grasshopper's default
-plugin folders. **Rhino must be closed while building** — it locks the previously
-loaded `.gha`/`.dll` files. After building, (re)start Rhino and open Grasshopper;
-the component appears under the **CSHopper → Script** tab.
+The build is staged locally unless `-p:DeployToGrasshopper=true` is specified.
+To install, close Rhino, move any existing CSHopper plugin folder outside
+Grasshopper's Libraries directory, and copy the new build output into
+`%AppData%\Grasshopper\Libraries\CSHopper\`. Do not merge the directories:
+the old build may contain incompatible Roslyn assemblies. Restart Rhino and
+open Grasshopper; the component appears under the **CSHopper → Script** tab.
 
 ## Using the component
 
@@ -140,13 +149,10 @@ self-contained — just like Grasshopper's native script component:
 
 **What your colleague needs, once, to open and run the definition:**
 - Rhino 8 with Grasshopper.
-- `CSHopper.gha` and its dependencies installed in their own
-  `%AppData%\Grasshopper\Libraries\` (or any folder Grasshopper scans) — the whole
-  contents of the plugin's build output folder:
-  `CSHopper.gha`, `CSHopper.Core.dll`, `Microsoft.CodeAnalysis.dll`,
-  `Microsoft.CodeAnalysis.CSharp.dll`, `System.Collections.Immutable.dll`,
-  `System.Reflection.Metadata.dll`, and the localized satellite resource folders
-  (`cs/`, `de/`, `es/`, ...).
+- The compatibility build output installed in their own
+  `%AppData%\Grasshopper\Libraries\CSHopper\` folder. This includes
+  `CSHopper.gha`, `CSHopper.Core.dll`, and the corresponding build metadata.
+  Do not add Roslyn DLLs to this folder; Rhino supplies them.
 
 They do **not** need your original `.cs` file, your folder structure, or VS Code —
 the script runs from the embedded source until they choose to extract and edit it

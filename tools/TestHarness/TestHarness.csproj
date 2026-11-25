@@ -2,13 +2,20 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net7.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RhinoInstallDir Condition="'$(RhinoInstallDir)' == ''">C:\Program Files\Rhino 8</RhinoInstallDir>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CSHopper.Core\CSHopper.Core.csproj" />
+    <Reference Include="RhinoCommon" HintPath="$(RhinoInstallDir)\System\RhinoCommon.dll" />
+    <Reference Include="Grasshopper" HintPath="$(RhinoInstallDir)\Plug-ins\Grasshopper\Grasshopper.dll" />
+    <Reference Include="GH_IO" HintPath="$(RhinoInstallDir)\Plug-ins\Grasshopper\GH_IO.dll" />
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RhinoInstallDir)\System\Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RhinoInstallDir)\System\Microsoft.CodeAnalysis.CSharp.dll" />
   </ItemGroup>
 
 </Project>
