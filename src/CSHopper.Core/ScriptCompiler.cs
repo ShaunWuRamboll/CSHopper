@@ -207,9 +207,8 @@ public static class ScriptCompiler
             switch (p.Access)
             {
                 case ScriptParamAccess.Tree:
-                    sb.AppendLine($"    global::Grasshopper.Kernel.Data.GH_Structure<global::Grasshopper.Kernel.Types.IGH_Goo> {p.Name}__tree;");
-                    sb.AppendLine($"    DA.GetDataTree({i}, out {p.Name}__tree);");
-                    sb.AppendLine($"    global::Grasshopper.DataTree<{p.InnerTypeText}> {p.Name} = global::CSHopper.TreeAccess.ToDataTree<{p.InnerTypeText}>({p.Name}__tree);");
+                    // GetDataTree requires the exact stored goo type; VolatileData exposes the whole tree as IGH_Structure.
+                    sb.AppendLine($"    global::Grasshopper.DataTree<{p.InnerTypeText}> {p.Name} = global::CSHopper.TreeAccess.ToDataTree<{p.InnerTypeText}>(owner.Params.Input[{i}].VolatileData);");
                     break;
                 case ScriptParamAccess.List:
                     sb.AppendLine($"    global::System.Collections.Generic.List<{p.InnerTypeText}> {p.Name} = new global::System.Collections.Generic.List<{p.InnerTypeText}>();");

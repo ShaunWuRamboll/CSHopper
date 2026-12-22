@@ -38,7 +38,7 @@ flowchart LR
    writes from the editor don't trigger half-saved recompiles).
 3. **Roslyn** (`Microsoft.CodeAnalysis.CSharp`) parses the file, finds the
    `RunScript` method, and reads its parameter list (names, types, `ref`/`out`,
-   `List<T>` vs. single item) to figure out what the component's inputs/outputs
+   single item vs. `List<T>` vs. `DataTree<T>`) to figure out what the component's inputs/outputs
    should look like.
 4. Grasshopper's native script editor also injects some members you don't write
    yourself (`RhinoDocument`, `GrasshopperDocument`, `Component`, `Iteration`,
@@ -116,8 +116,9 @@ Supported parameter types: `object`, `string`, `bool`, `int`, `double`, `Point3d
 - `List<T>` of any of the above -> `GH_ParamAccess.list`.
 - `DataTree<T>` of any of the above -> `GH_ParamAccess.tree`, using Grasshopper's own
   `Grasshopper.DataTree<T>` class (the same type the native script component uses).
-  Reading an input tree parameter converts each branch item from the underlying
-  `IGH_Goo` wrapper to `T` (via `IGH_Goo.CastTo<T>`, falling back to `ScriptVariable()`).
+  Input trees are read from the Grasshopper parameter's collected data, preserving
+  branch paths while converting items from their `IGH_Goo` wrappers to `T`
+  (via `IGH_Goo.CastTo<T>`, falling back to `ScriptVariable()`).
   Writing an output tree just calls `DA.SetDataTree(...)` directly, since
   `DataTree<T>` already implements Grasshopper's `IGH_DataTree`.
 

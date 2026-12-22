@@ -4,6 +4,7 @@ using System.Runtime.Loader;
 using CSHopper;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
+using Grasshopper.Kernel.Parameters;
 using Grasshopper.Kernel.Types;
 
 RegisterRhinoAssemblyResolver();
@@ -100,38 +101,51 @@ RunTest(typedScript, new Dictionary<int, object?> { [0] = 10.0, [1] = new List<d
 
 Console.WriteLine();
 Console.WriteLine("=== Test 3: data tree access (DataTree<double> values, ref DataTree<double> doubled) ===");
-RunTest(treeScript, new Dictionary<int, object?> { [0] = BuildTestTree() });
+RunTreeTest(treeScript);
 
-// Kept in its own method (not inline in Main) so the Grasshopper.DataTree<T>/GH_Path type
-// references are only JITted/resolved when this runs — after the resolver above is registered.
-static object BuildTestTree()
+static void RunTreeTest(string source)
 {
-    var inputTree = new Grasshopper.DataTree<double>();
-    inputTree.Add(1.0, new GH_Path(0));
-    inputTree.Add(2.0, new GH_Path(0));
-    inputTree.Add(10.0, new GH_Path(1));
-    return inputTree;
+    var owner = new TreeTestComponent();
+    var input = new Param_Number { Access = GH_ParamAccess.tree };
+    owner.Params.RegisterInputParam(input);
+
+    var first = new GH_Path(2, 0);
+    var second = new GH_Path(7, 4);
+    var empty = new GH_Path(9, 1);
+    var tree = (GH_Structure<GH_Number>)input.VolatileData;
+    tree.Append(new GH_Number(1.0), first);
+    tree.Append(new GH_Number(2.0), first);
+    tree.Append(new GH_Number(10.0), second);
+    tree.EnsurePath(empty);
+
+    var outputs = RunTest(source, new Dictionary<int, object?>(), owner);
+    if (!outputs.TryGetValue(0, out var output) || output is not Grasshopper.DataTree<double> doubled ||
+        doubled.BranchCount != 3 ||
+        doubled.Branch(first)?.SequenceEqual(new[] { 2.0, 4.0 }) != true ||
+        doubled.Branch(second)?.SequenceEqual(new[] { 20.0 }) != true ||
+        doubled.Branch(empty)?.Count != 0)
+    {
+        throw new InvalidOperationException("Tree input did not preserve the expected branch paths and values.");
+    }
 }
 
-static void RunTest(string source, Dictionary<int, object?> inputValues)
+static Dictionary<int, object?> RunTest(string source, Dictionary<int, object?> inputValues, IGH_Component? owner = null)
 {
     var result = ScriptCompiler.Compile(source);
     Console.WriteLine($"Success: {result.Success}");
     if (!result.Success)
-    {
-        foreach (var err in result.Errors) Console.WriteLine("  ERROR: " + err);
-        return;
-    }
+        throw new InvalidOperationException(string.Join(Environment.NewLine, result.Errors));
 
     Console.WriteLine($"Inputs:  {string.Join(", ", result.Inputs.Select(i => $"{i.TypeText} {i.Name}"))}");
     Console.WriteLine($"Outputs: {string.Join(", ", result.Outputs.Select(o => $"{o.TypeText} {o.Name}"))}");
 
     var instance = (Grasshopper.Kernel.GH_ScriptInstance)Activator.CreateInstance(result.ScriptType!)!;
     var da = new FakeDataAccess(inputValues);
-    instance.InvokeRunScript(owner: null!, rhinoDocument: null, iteration: 0, inputs: new List<object>(), DA: da);
+    instance.InvokeRunScript(owner!, rhinoDocument: null, iteration: 0, inputs: new List<object>(), DA: da);
 
     foreach (var kv in da.Outputs)
         Console.WriteLine($"  out[{kv.Key}] = {Describe(kv.Value)}");
+    return da.Outputs;
 }
 
 static string Describe(object? o) => o switch
@@ -161,6 +175,16 @@ static void RegisterRhinoAssemblyResolver()
         name.Name is not null && knownPaths.TryGetValue(name.Name, out var path)
             ? ctx.LoadFromAssemblyPath(path)
             : null;
+}
+
+sealed class TreeTestComponent : GH_Component
+{
+    public TreeTestComponent() : base("Tree test", "Tree test", "Tree input test", "Test", "Test") { }
+
+    public override Guid ComponentGuid => new("19FE8200-D490-421A-B545-5A4A7158A324");
+    protected override void RegisterInputParams(GH_InputParamManager pManager) { }
+    protected override void RegisterOutputParams(GH_OutputParamManager pManager) { }
+    protected override void SolveInstance(IGH_DataAccess DA) => throw new NotSupportedException();
 }
 
 sealed class FakeDataAccess : IGH_DataAccess
@@ -208,15 +232,7 @@ sealed class FakeDataAccess : IGH_DataAccess
     public bool GetDataList<T>(string name, List<T> list) => false;
 
     public bool GetDataTree<T>(int index, out GH_Structure<T> tree) where T : IGH_Goo
-    {
-        tree = new GH_Structure<T>();
-        if (_inputs.TryGetValue(index, out var v) && v is Grasshopper.DataTree<double> source)
-        {
-            foreach (var path in source.Paths)
-                tree.AppendRange(source.Branch(path).Select(d => (T)(object)new GH_Number(d)), path);
-            return true;
-        }
-        return false;
-    }
-    public bool GetDataTree<T>(string name, out GH_Structure<T> tree) where T : IGH_Goo { tree = new GH_Structure<T>(); return false; }
+        => throw new NotSupportedException("The harness supplies tree input through the component's Grasshopper parameter.");
+    public bool GetDataTree<T>(string name, out GH_Structure<T> tree) where T : IGH_Goo
+        => throw new NotSupportedException("The harness supplies tree input through the component's Grasshopper parameter.");
 }
