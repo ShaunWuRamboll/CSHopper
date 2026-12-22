@@ -124,6 +124,23 @@ Supported parameter types: `object`, `string`, `bool`, `int`, `double`, `Point3d
 
 Anything unrecognized falls back to a generic object parameter.
 
+### Using other plug-ins (e.g. Karamba3D)
+
+Scripts are compiled against every managed assembly already loaded in Rhino, like the
+native script component, so plug-in APIs such as Karamba3D can be used directly with a
+`using` (e.g. `using KarambaCommon;`). The plug-in must be installed and loaded in the
+Rhino session; if two assemblies share a simple name, the first one found is used.
+Watch for type-name clashes between namespaces (e.g. `Rhino.UnitSystem` vs.
+`Karamba.Utilities.UnitSystem`) and fully qualify the type where needed.
+
+See `examples/JewelRoof.cs` (parametric gridshell roof) and
+`examples/JewelRoofKaramba.cs` (Karamba3D model of that roof) for a worked example.
+`templates/KarambaToEtabs.cs` rebuilds an analysed Karamba model in ETABS through the
+ETABS API (`ETABSv1.dll` must already be loaded, e.g. by the Geometry Gym ETABS plug-in),
+runs it when `run` is true and compares displacements and reactions with Karamba.
+The full geometry → Karamba → ETABS workflow is documented in
+[docs/Karamba-ETABS-Workflow.md](docs/Karamba-ETABS-Workflow.md).
+
 ## Sharing a definition with a colleague
 
 The component embeds the **full source text** of your script directly into the

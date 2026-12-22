@@ -284,7 +284,53 @@ public static class ScriptCompiler
         AddIfMissing(refs, typeof(GH_IO.Serialization.GH_IWriter).Assembly.Location);
         AddIfMissing(refs, typeof(ScriptCompiler).Assembly.Location); // for CSHopper.TreeAccess
 
+        AddLoadedAssemblies(refs);
+
         return refs;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, MetadataReference> ReferenceCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static MetadataReference GetReference(string location) =>
+        ReferenceCache.GetOrAdd(location, p => MetadataReference.CreateFromFile(p));
+
+    // Like Grasshopper's native script component, scripts can use any plug-in already loaded in Rhino
+    // (e.g. Karamba3D). The first assembly per simple name wins, avoiding duplicate-assembly errors.
+    private static void AddLoadedAssemblies(List<MetadataReference> refs)
+    {
+        var names = new HashSet<string>(
+            refs.Select(r => System.IO.Path.GetFileNameWithoutExtension(((PortableExecutableReference)r).FilePath ?? string.Empty)),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (asm.IsDynamic)
+                continue;
+
+            string location, name;
+            try
+            {
+                location = asm.Location;
+                name = asm.GetName().Name ?? string.Empty;
+            }
+            catch (NotSupportedException)
+            {
+                continue;
+            }
+
+            if (string.IsNullOrEmpty(location) || string.IsNullOrEmpty(name) || !System.IO.File.Exists(location) || !names.Add(name))
+                continue;
+
+            try
+            {
+                refs.Add(GetReference(location));
+            }
+            catch (Exception ex) when (ex is BadImageFormatException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
+            {
+                // Native or unreadable images can't be compile-time references.
+            }
+        }
     }
 
     private static void AddIfMissing(List<MetadataReference> refs, string location)
@@ -292,7 +338,7 @@ public static class ScriptCompiler
         if (!string.IsNullOrEmpty(location) &&
             !refs.Any(r => string.Equals(((PortableExecutableReference)r).FilePath, location, StringComparison.OrdinalIgnoreCase)))
         {
-            refs.Add(MetadataReference.CreateFromFile(location));
+            refs.Add(GetReference(location));
         }
     }
 }
