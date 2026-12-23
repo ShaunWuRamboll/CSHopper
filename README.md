@@ -138,8 +138,6 @@ See `examples/JewelRoof.cs` (parametric gridshell roof) and
 `templates/KarambaToEtabs.cs` rebuilds an analysed Karamba model in ETABS through the
 ETABS API (`ETABSv1.dll` must already be loaded, e.g. by the Geometry Gym ETABS plug-in),
 runs it when `run` is true and compares displacements and reactions with Karamba.
-The full geometry → Karamba → ETABS workflow is documented in
-[docs/Karamba-ETABS-Workflow.md](docs/Karamba-ETABS-Workflow.md).
 
 ## Sharing a definition with a colleague
 
