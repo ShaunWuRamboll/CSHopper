@@ -105,8 +105,22 @@ public class Script_Instance : GH_ScriptInstance
     private void SetScriptPath(string path)
     {
         _scriptPath = path;
+        ApplyScriptFileName();
         AttachWatcher(path);
         RecompileFromFile();
+    }
+
+    private void ApplyScriptFileName()
+    {
+        if (string.IsNullOrEmpty(_scriptPath)) return;
+        var fileName = Path.GetFileNameWithoutExtension(_scriptPath);
+        if (string.IsNullOrEmpty(fileName)) return;
+
+        Name = fileName;
+        NickName = fileName;
+        Message = Path.GetFileName(_scriptPath);
+        Attributes?.ExpireLayout();
+        OnDisplayExpired(true);
     }
 
     private void AttachWatcher(string path)
@@ -223,6 +237,7 @@ public class Script_Instance : GH_ScriptInstance
         reader.TryGetString("ScriptSource", ref source);
 
         _scriptPath = string.IsNullOrEmpty(path) ? null : path;
+        ApplyScriptFileName();
 
         if (!string.IsNullOrEmpty(_scriptPath) && File.Exists(_scriptPath))
         {
